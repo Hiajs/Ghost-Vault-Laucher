@@ -59,7 +59,7 @@
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.games",
-      "artifactName": "GhostVaultLauncher-${version}.dmg",
+      "artifactName": "GhostVaultLauncher-${version}.${ext}",
       "identity": "-",
       "hardenedRuntime": false
     },
