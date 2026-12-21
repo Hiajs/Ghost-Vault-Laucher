@@ -103,19 +103,35 @@ async function sizeOf(p) { const st = await fsp.stat(p); if (!st.isDirectory()) 
 // zip a game (file, folder, .app or .dmg) and upload it in parts under `prefix`; returns the build record
 async function uploadGame(prefix, version, source, entry, onPct) {
   const st = await fsp.stat(source);
-  const zip = new AdmZip();
-  if (st.isDirectory() && path.basename(source) === entry) zip.addLocalFolder(source, entry); // single .app bundle
-  else if (st.isDirectory()) zip.addLocalFolder(source);
-  else zip.addLocalFile(source);
-  onPct(0.02);
-  const buf = await zip.toBufferPromise();
+  let buf, size;
+  if (isZip(source)) { // a zipped build is uploaded as it is and unpacked on the player's computer
+    buf = await fsp.readFile(source);
+    size = zipInfo(source).size;
+  } else {
+    const zip = new AdmZip();
+    if (st.isDirectory() && path.basename(source) === entry) zip.addLocalFolder(source, entry); // single .app bundle
+    else if (st.isDirectory()) zip.addLocalFolder(source);
+    else zip.addLocalFile(source);
+    onPct(0.02);
+    buf = await zip.toBufferPromise();
+  }
   const parts = Math.max(1, Math.ceil(buf.length / PART_SIZE));
   for (let i = 0; i < parts; i++) {
     const chunk = buf.subarray(i * PART_SIZE, Math.min(buf.length, (i + 1) * PART_SIZE));
     must(await sb.storage.from('game-files').upload(`${prefix}/part-${String(i).padStart(3, '0')}`, chunk, { contentType: 'application/octet-stream', upsert: true }));
     onPct(0.05 + 0.95 * (i + 1) / parts);
   }
-  return { entry, prefix, version, parts, zipSize: buf.length, size: await sizeOf(source) };
+  return { entry, prefix, version, parts, zipSize: buf.length, size: size ?? await sizeOf(source) };
+}
+const isZip = f => /\.zip$/i.test(f) && fs.statSync(f).isFile();
+// list what is inside a .zip build: launchable files (and .app bundles), file count, unpacked size
+function zipInfo(file) {
+  const entries = new AdmZip(file).getEntries().filter(e => !e.isDirectory && !/(^|\/)__MACOSX\//.test(e.entryName));
+  const names = entries.map(e => e.entryName);
+  const candidates = names.filter(f => [...LAUNCHABLE, '.dmg'].includes(path.extname(f).toLowerCase()) && !/\.app\//i.test(f));
+  candidates.push(...new Set(names.map(f => (f.match(/^(.*?\.app)\//i) || [])[1]).filter(Boolean)));
+  candidates.sort((a, b) => (a.split('/').length - b.split('/').length) || (path.extname(a) === '.exe' ? -1 : 1));
+  return { candidates, fileCount: entries.length, size: entries.reduce((t, e) => t + e.header.size, 0) };
 }
 async function removeBuildFiles(b) {
   if (!b) return;
@@ -195,8 +211,8 @@ handle('me', async () => publicUser(await requireUser()));
 // ---------- admin: games ----------
 handle('admin:pick', async (kind, plat) => {
   await requireAdmin();
-  const fileFilters = plat === 'mac' ? [{ name: 'Mac game (.dmg, .app)', extensions: ['dmg', 'app', 'html', 'htm', 'command', 'sh', 'jar'] }, { name: 'All files', extensions: ['*'] }]
-    : plat === 'win' ? [{ name: 'Windows game (.exe)', extensions: ['exe', 'html', 'htm', 'bat', 'cmd', 'jar', 'url', 'lnk'] }, { name: 'All files', extensions: ['*'] }] : undefined;
+  const fileFilters = plat === 'mac' ? [{ name: 'Mac game (.dmg, .app, .zip)', extensions: ['dmg', 'app', 'zip', 'html', 'htm', 'command', 'sh', 'jar'] }, { name: 'All files', extensions: ['*'] }]
+    : plat === 'win' ? [{ name: 'Windows game (.exe, .zip)', extensions: ['exe', 'zip', 'html', 'htm', 'bat', 'cmd', 'jar', 'url', 'lnk'] }, { name: 'All files', extensions: ['*'] }] : undefined;
   const opts = kind === 'folder' ? { title: `Choose the ${PLAT_NAME[plat] || ''} game folder`.replace('  ', ' '), properties: ['openDirectory'] }
     : kind === 'cover' ? { title: 'Choose a cover image', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] }
     : { title: `Choose the ${PLAT_NAME[plat] || ''} game file`.replace('  ', ' '), properties: ['openFile'], filters: fileFilters };
@@ -212,6 +228,7 @@ handle('admin:pick', async (kind, plat) => {
     candidates.sort((a, b) => (a.split(/[\\/]/).length - b.split(/[\\/]/).length) || (path.extname(a) === '.exe' ? -1 : 1));
     return { path: p, kind, name: path.basename(p), candidates, fileCount: files.length, size: await sizeOf(p) };
   }
+  if (isZip(p)) { const z = zipInfo(p); return { path: p, kind, zip: true, name: path.basename(p, '.zip').replace(/[-_. ]*(windows|win|mac|macos|osx|x64|x86|arm64|universal|\d+(\.\d+)+)\b/gi, ''), ...z }; }
   return { path: p, kind, name: path.basename(p, path.extname(p)), candidates: [path.basename(p)], fileCount: /\.app$/i.test(p) ? (await walk(p)).length : 1, size: await sizeOf(p) };
 });
 

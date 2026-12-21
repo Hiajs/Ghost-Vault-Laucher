@@ -384,7 +384,7 @@ const OS_ICON = {
   win: '<svg viewBox="0 0 24 24" class="os"><path d="M3 5.5l7.5-1v7H3zM11.5 4.3L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z" fill="currentColor" stroke="none"/></svg>',
   mac: '<svg viewBox="0 0 24 24" class="os"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 6.9 1.2 9.1.8 1.1 1.7 2.3 2.8 2.3 1.1 0 1.6-.7 2.9-.7s1.7.7 2.9.7c1.2 0 2-1.1 2.7-2.2.9-1.3 1.2-2.5 1.2-2.6 0 0-2.3-.9-2.3-3.6zM14.2 5.6c.6-.8 1-1.8.9-2.8-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-.9 2.7 1 .1 2-.5 2.6-1.3z" fill="currentColor" stroke="none"/></svg>',
 };
-const SLOT_HINT = { win: '.exe file or the game folder', mac: '.dmg, .app or the game folder' };
+const SLOT_HINT = { win: '.exe, a .zip of the game, or the game folder', mac: '.dmg, .app, a .zip of the game, or the game folder' };
 state.builds = { win: null, mac: null };
 function renderSlot(k) {
   const b = state.builds[k];
