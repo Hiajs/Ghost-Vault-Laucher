@@ -58,6 +58,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           rm -f out/builder-debug.yml out/builder-effective-config.yaml
+          # same files under names that never change, so the website can always link to .../releases/latest/download/<name>
+          cp out/GhostVaultLauncher-Setup-*.exe out/GhostVaultLauncher-Setup.exe
+          cp out/GhostVaultLauncher-*.dmg out/GhostVaultLauncher.dmg
           ls -la out
           gh release create "v$APP_VERSION" out/* \
             --repo "${{ github.repository }}" \
