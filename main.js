@@ -164,7 +164,52 @@ function createWindow() {
     setTimeout(async () => { fs.writeFileSync(process.env.GV_SHOT, (await win.capturePage()).toPNG()); app.quit(); }, Number(process.env.GV_WAIT || 1500));
   }, 800));
 }
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { createWindow(); setupUpdates(); });
+
+// ---------- launcher auto-updates (from the GitHub repo's Releases page) ----------
+// Windows: downloads in the background, then asks to restart. Mac (unsigned): tells the player, downloads the new .dmg and opens it.
+const RELEASES = 'https://github.com/Hiajs/Ghost-Vault-Laucher/releases';
+let pendingUpdate = null;
+function setupUpdates() {
+  if (!app.isPackaged) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = !IS_MAC;
+  autoUpdater.autoInstallOnAppQuit = !IS_MAC;
+  autoUpdater.on('update-available', info => {
+    pendingUpdate = { version: info.version, ready: false };
+    if (IS_MAC) win?.webContents.send('update:state', pendingUpdate);
+  });
+  autoUpdater.on('download-progress', p => { if (!IS_MAC) win?.webContents.send('update:progress', { pct: p.percent / 100 }); });
+  autoUpdater.on('update-downloaded', info => { pendingUpdate = { version: info.version, ready: true }; win?.webContents.send('update:state', pendingUpdate); });
+  autoUpdater.on('error', err => console.error('update check failed:', err?.message));
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 5000);
+  setInterval(check, 30 * 60 * 1000);
+  ipcMain.handle('update:install', () => { if (!IS_MAC && pendingUpdate?.ready) setImmediate(() => autoUpdater.quitAndInstall(true, true)); return true; });
+}
+ipcMain.handle('update:state', () => ({ version: app.getVersion(), pending: pendingUpdate }));
+// Mac: download the new .dmg into Downloads and open it, so the player only has to drag it into Applications
+ipcMain.handle('update:macDownload', async () => {
+  try {
+    if (!pendingUpdate) throw new Error('No update found');
+    const name = `GhostVaultLauncher-${pendingUpdate.version}.dmg`;
+    const res = await fetch(`${RELEASES}/download/v${pendingUpdate.version}/${name}`);
+    if (!res.ok) throw new Error('Download failed (' + res.status + ')');
+    const total = Number(res.headers.get('content-length')) || 0;
+    const file = path.join(app.getPath('downloads'), name);
+    const out = fs.createWriteStream(file);
+    const reader = res.body.getReader(); let got = 0, last = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      got += value.length;
+      if (!out.write(Buffer.from(value))) await new Promise(r => out.once('drain', r));
+      if (total && Date.now() - last > 150) { last = Date.now(); win?.webContents.send('update:progress', { pct: got / total }); }
+    }
+    await new Promise((r, j) => out.end(e => (e ? j(e) : r())));
+    await shell.openPath(file);
+    return { ok: true };
+  } catch (e) { shell.openExternal(`${RELEASES}/latest`); return { ok: false, error: friendly(e.message) }; }
+});
 app.on('window-all-closed', () => app.quit());
 
 const handle = (ch, fn) => ipcMain.handle(ch, async (e, ...a) => {

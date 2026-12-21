@@ -49,6 +49,12 @@
           "arch": [
             "universal"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
         }
       ],
       "icon": "build/icon.png",
@@ -60,7 +66,15 @@
     "dmg": {
       "title": "Ghost Vault Launcher",
       "backgroundColor": "#000000"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Hiajs",
+        "repo": "Ghost-Vault-Laucher",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -68,6 +82,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
-    "adm-zip": "^0.6.1"
+    "adm-zip": "^0.6.1",
+    "electron-updater": "^6.8.11"
   }
 }

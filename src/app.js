@@ -597,3 +597,38 @@ async function renderAdmin() {
 })();
 
 resetImport();
+
+// ---------- launcher updates ----------
+const IS_MAC_APP = gv.platform === 'darwin';
+let upd = null, askedUpd = null;
+function showUpdate(u) {
+  if (!u) return;
+  upd = u;
+  const pill = $('#upd-pill');
+  pill.classList.remove('hidden');
+  $('#upd-text').textContent = IS_MAC_APP ? `Update to ${u.version}` : u.ready ? 'Restart to update' : `Downloading ${u.version}…`;
+  if ((u.ready || IS_MAC_APP) && askedUpd !== u.version) { askedUpd = u.version; promptUpdate(); }
+}
+async function promptUpdate() {
+  if (!upd) return;
+  if (IS_MAC_APP) {
+    if (!await ask({ title: 'Update available', text: `Ghost Vault Launcher ${upd.version} is out. Click Update to download it. When it opens, drag Ghost Vault Launcher into Applications and choose Replace.`, ok: 'Update' })) return;
+    $('#upd-text').textContent = 'Downloading update…';
+    const r = await gv.updates.macDownload();
+    $('#upd-bar').style.width = '0';
+    if (r.ok) toast('Update downloaded. Drag Ghost Vault Launcher into Applications, choose Replace, then reopen it.', 'success');
+    else toast('Opened the download page in your browser: ' + r.error, 'error');
+    $('#upd-text').textContent = `Update to ${upd.version}`;
+    return;
+  }
+  if (!upd.ready) return toast(`Version ${upd.version} is still downloading…`);
+  if (await ask({ title: 'Update ready', text: `Ghost Vault Launcher ${upd.version} has been downloaded. Restart now to finish updating (takes a few seconds). If you skip it, it installs next time you close the launcher.`, ok: 'Restart now' })) gv.updates.install();
+}
+$('#upd-pill').onclick = promptUpdate;
+gv.updates.onState(showUpdate);
+gv.updates.onProgress(({ pct }) => {
+  $('#upd-pill').classList.remove('hidden');
+  $('#upd-bar').style.width = Math.round(pct * 100) + '%';
+  if (!IS_MAC_APP && upd && !upd.ready) $('#upd-text').textContent = `Downloading update ${Math.round(pct * 100)}%`;
+});
+gv.updates.state().then(s => { $('#app-ver').textContent = 'Version ' + s.version; if (s.pending) showUpdate(s.pending); }).catch(() => {});

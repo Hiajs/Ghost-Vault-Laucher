@@ -9,6 +9,13 @@ const on = (ch, fn) => ipcRenderer.on(ch, (_e, d) => fn(d));
 
 contextBridge.exposeInMainWorld('gv', {
   platform: process.platform,
+  updates: {
+    state: () => ipcRenderer.invoke('update:state'),
+    install: () => ipcRenderer.invoke('update:install'),
+    macDownload: () => ipcRenderer.invoke('update:macDownload'),
+    onState: fn => on('update:state', fn),
+    onProgress: fn => on('update:progress', fn),
+  },
   win: { min: () => ipcRenderer.send('win:min'), max: () => ipcRenderer.send('win:max'), close: () => ipcRenderer.send('win:close'), onState: fn => on('win:state', fn) },
   auth: {
     status: () => call('auth:status'),

@@ -1,4 +1,5 @@
-# Builds the Windows .exe and the macOS .dmg on GitHub's machines, then publishes both as a Release.
+# Builds the Windows .exe and the macOS .dmg on GitHub's machines and publishes them as a Release.
+# Every build gets a new version number (1.0.<build>), and installed launchers update themselves from the latest Release.
 name: Build launcher
 on:
   workflow_dispatch:
@@ -6,6 +7,11 @@ on:
     branches: [main]
 permissions:
   contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+env:
+  APP_VERSION: 1.0.${{ github.run_number }}
 jobs:
   build:
     strategy:
@@ -27,6 +33,9 @@ jobs:
           base64 --decode build/icon.png.b64 > build/icon.png
           base64 --decode build/icon.ico.b64 > build/icon.ico
       - run: npm ci
+      - name: Set version
+        shell: bash
+        run: npm version "$APP_VERSION" --no-git-tag-version --allow-same-version
       - run: ${{ matrix.cmd }}
       - uses: actions/upload-artifact@v4
         with:
@@ -34,6 +43,9 @@ jobs:
           path: |
             dist/*.exe
             dist/*.dmg
+            dist/*.zip
+            dist/*.yml
+            dist/*.blockmap
           if-no-files-found: error
   release:
     needs: build
@@ -45,9 +57,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          rm -f out/builder-debug.yml out/builder-effective-config.yaml
           ls -la out
-          gh release create "build-${{ github.run_number }}" out/* \
+          gh release create "v$APP_VERSION" out/* \
             --repo "${{ github.repository }}" \
-            --title "Ghost Vault Launcher (build ${{ github.run_number }})" \
-            --notes "Windows: GhostVaultLauncher-Setup-*.exe  |  Mac: GhostVaultLauncher-*.dmg" \
+            --title "Ghost Vault Launcher $APP_VERSION" \
+            --notes "**Windows:** GhostVaultLauncher-Setup-$APP_VERSION.exe  
+          **Mac:** GhostVaultLauncher-$APP_VERSION.dmg  
+          Already installed? The launcher updates itself." \
             --latest

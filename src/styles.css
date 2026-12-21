@@ -442,3 +442,23 @@ b.plats svg.os { margin-right: -6px; }
 .slot-btns .btn { flex: 1; padding: 0 10px; }
 .plat-chips { flex-wrap: nowrap; }
 .pchip:not(.on) { padding-right: 8px; }
+
+/* game page: images lift on hover, like the buttons */
+.gp-hero, .buy .cover { transition: transform .25s var(--ease), box-shadow .25s var(--ease); will-change: transform; }
+.gp-hero:hover, .buy .cover:hover { transform: translateY(-4px) scale(1.015); box-shadow: 0 14px 34px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .14); }
+.gp-hero .cover-img, .buy .cover .cover-img, .gp-hero .ph, .buy .cover .ph { transition: transform .5s var(--ease); }
+.gp-hero:hover .cover-img, .buy .cover:hover .cover-img, .gp-hero:hover .ph, .buy .cover:hover .ph { transform: scale(1.05); }
+.gp-hero:active, .buy .cover:active { transform: translateY(-2px) scale(1.005); }
+@media (prefers-reduced-motion: reduce) { .gp-hero:hover, .buy .cover:hover { transform: none; } }
+
+/* launcher update button (sidebar) */
+.upd-pill { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid #2f5d43; background: #15241b; color: #7fe0a3; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; transition: background .15s, transform .2s var(--ease), border-color .15s; }
+.upd-pill:hover { background: #1b3124; border-color: #47c26b; transform: translateY(-1px); }
+.upd-pill:active { transform: scale(.97); }
+.upd-pill svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
+.upd-pill span { position: relative; z-index: 1; }
+.upd-pill i { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: #47c26b; transition: width .2s; }
+.menu-ver { padding: 8px 12px 6px; color: var(--muted); font-size: 11.5px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.side-dl.hidden + .upd-pill.hidden + .side-user { margin-top: auto; }
+.side-dl.hidden + .upd-pill:not(.hidden) { margin-top: auto; }
+.side-dl:not(.hidden) + .upd-pill { margin-top: 10px; }
