@@ -29,9 +29,7 @@ jobs:
         with: { node-version: 22 }
       - name: Restore app icons
         shell: bash
-        run: |
-          base64 --decode build/icon.png.b64 > build/icon.png
-          base64 --decode build/icon.ico.b64 > build/icon.ico
+        run: node -e "const fs=require('fs');for(const f of ['png','ico'])fs.writeFileSync('build/icon.'+f,Buffer.from(fs.readFileSync('build/icon.'+f+'.b64','utf8'),'base64'))"
       - run: npm ci
       - name: Set version
         shell: bash
